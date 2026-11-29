@@ -74,6 +74,31 @@ render();
       'https://alyxvykgbhfuqeyylusj.supabase.co',
       'sb_publishable_qylxW5EaungFBEaXNzFpGw_Dsj2ihC4'
     );
+const accountLabel = document.createElement('p');
+accountLabel.setAttribute('role', 'status');
+const signOutButton = document.createElement('button');
+signOutButton.type = 'button';
+signOutButton.className = 'action';
+signOutButton.textContent = 'Sign out';
+signOutButton.style.display = 'none';
+panel.insertBefore(accountLabel, status);
+panel.insertBefore(signOutButton, status);
+client.auth.onAuthStateChange((event, session) => {
+  accountLabel.textContent = session ? 'Signed in as: ' + (session.user.email || 'Family member') : 'Not signed in';
+  signOutButton.style.display = session ? '' : 'none';
+  if (event === 'SIGNED_OUT') form.elements.password.value = '';
+});
+signOutButton.addEventListener('click', async () => {
+  signOutButton.disabled = true;
+  try {
+    const { error } = await client.auth.signOut({ scope: 'local' });
+    if (error) throw error;
+    location.reload();
+  } catch (error) {
+    status.textContent = 'Sign out failed: ' + error.message;
+    signOutButton.disabled = false;
+  }
+});
 const resetButton = document.createElement('button');
 resetButton.type = 'button';
 resetButton.textContent = 'Forgot Password';
