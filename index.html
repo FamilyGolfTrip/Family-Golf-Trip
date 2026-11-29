@@ -16,7 +16,7 @@
 <nav class="tabs"><button class="tab active" onclick="showTab('scores',this)">Scores & handicaps</button><button class="tab" onclick="showTab('schedule',this)">Courses & schedule</button><button class="tab" onclick="showTab('lodging',this)">Lodging</button><button class="tab" onclick="showTab('food',this)">Restaurants</button><button class="tab" onclick="showTab('photos',this)">Photos</button></nav>
 <section class="panel active" id="scores"><div class="card"><h2>Score dashboard</h2><div class="grid" id="stats"></div><p class="small">Handicap estimate uses the average of the lowest 8 score differentials from the available 20 (or the best 3 when fewer than 20 rounds are entered), multiplied by 0.96. This is a simplified estimate—not an official WHS Handicap Index calculation.</p></div><div class="card"><h3>Add a round</h3><div class="grid"><div><label>Golfer</label><input id="golfer" placeholder="Name"></div><div><label>Date</label><input id="roundDate" type="date"></div><div><label>Course</label><input id="roundCourse" placeholder="Course name"></div><div><label>Gross score</label><input id="gross" type="number" min="1" placeholder="Score"></div><div><label>Course rating</label><input id="rating" type="number" step="0.1" value="72"></div><div><label>Slope rating</label><input id="slope" type="number" value="113"></div><div><label>Net score (optional)</label><input id="net" type="number" min="1" placeholder="If known"></div></div><button class="action" onclick="addRound()">Add score</button><label>Import scores CSV</label><input type="file" id="csv" accept=".csv,text/csv" onchange="importCSV(event)"><p class="small">CSV headers: golfer,date,course,gross,rating,slope,net. Each row is one round.</p></div><div class="card"><h3>Golfer averages & handicap estimates</h3><div class="scroll"><table><thead><tr><th>Golfer</th><th>Rounds</th><th>Gross avg</th><th>Net avg</th><th>Estimated index</th></tr></thead><tbody id="summary"></tbody></table></div></div><div class="card"><h3>All rounds</h3><div class="scroll"><table><thead><tr><th>Golfer</th><th>Date</th><th>Course</th><th>Gross</th><th>Net</th><th>Differential</th><th></th></tr></thead><tbody id="roundRows"></tbody></table></div></div></section>
 <section class="panel" id="schedule"><div class="card"><h2>Courses & tee-time travel planner</h2><p class="small">Enter driving duration manually (or check directions in Maps). The app calculates when to leave to arrive 45 minutes before tee time.</p><div class="grid"><div><label>Course</label><input id="courseName" placeholder="Course name"></div><div><label>Address</label><input id="courseAddress" placeholder="Course address"></div><div><label>Date</label><input id="courseDate" type="date"></div><div><label>Tee time</label><input id="teeTime" type="time"></div><div><label>Drive time (minutes)</label><input id="driveMinutes" type="number" min="0" placeholder="e.g. 25"></div></div><button class="action" id="sharedAddCourse">Add course / tee time</button><button class="action secondary" id="refreshCourses">Refresh shared schedule</button><p id="courseStatus" role="status"></p><div id="courseList"></div></div></section>
-<section class="panel" id="lodging"><div class="card"><h2>Lodging details</h2><div class="grid"><div><label>Property / hotel / rental</label><input id="stayName" placeholder="Property name"></div><div><label>Address</label><input id="stayAddress" placeholder="Address"></div><div><label>Check-in</label><input id="checkIn" type="date"></div><div><label>Check-out</label><input id="checkOut" type="date"></div><div><label>Reservation / contact</label><input id="stayContact" placeholder="Confirmation or phone"></div></div><label>Notes</label><textarea id="stayNotes" rows="3" placeholder="Room details, directions, parking, etc."></textarea><button class="action" onclick="saveLodging()">Save lodging</button><div id="lodgingDisplay"></div></div></section>
+<section class="panel" id="lodging"><div class="card"><h2>Lodging details</h2><div class="grid"><div><label>Property / hotel / rental</label><input id="stayName" placeholder="Property name"></div><div><label>Address</label><input id="stayAddress" placeholder="Address"></div><div><label>Check-in</label><input id="checkIn" type="date"></div><div><label>Check-out</label><input id="checkOut" type="date"></div><div><label>Reservation / contact</label><input id="stayContact" placeholder="Confirmation or phone"></div></div><label>Notes</label><textarea id="stayNotes" rows="3" placeholder="Room details, directions, parking, etc."></textarea><button class="action" id="sharedSaveLodging">Save lodging</button><button class="action secondary" id="refreshLodging">Refresh shared lodging</button><p id="lodgingStatus" role="status"></p><div id="lodgingDisplay"></div></div></section>
 <section class="panel" id="food"><div class="card"><h2>Restaurants near the courses</h2><p class="small">Add restaurants the group likes. Use the course/address to open a map search.</p><div class="grid"><div><label>Restaurant</label><input id="restaurantName" placeholder="Restaurant name"></div><div><label>Near course / town</label><input id="restaurantNear" placeholder="Course or location"></div><div><label>Address / link</label><input id="restaurantLink" placeholder="Address or website"></div><div><label>Notes</label><input id="restaurantNotes" placeholder="Cuisine, group size, favorites"></div></div><button class="action" onclick="addRestaurant()">Add restaurant</button><div id="restaurantList"></div></div></section>
 <section class="panel" id="photos">
   <div class="card">
@@ -40,7 +40,7 @@ function importCSV(e){let f=e.target.files[0];if(!f)return;let reader=new FileRe
 function removeRound(i){data.rounds.splice(i,1);save();render()}function render(){let groups={};data.rounds.forEach(r=>(groups[r.golfer]??=[]).push(r));summary.innerHTML=Object.entries(groups).map(([n,rs])=>{let grossAvg=rs.reduce((a,r)=>a+r.gross,0)/rs.length,netRs=rs.filter(r=>r.net!=null),netAvg=netRs.length?netRs.reduce((a,r)=>a+r.net,0)/netRs.length:null,h=handicap(rs);return `<tr><td>${esc(n)}</td><td>${rs.length}</td><td>${grossAvg.toFixed(1)}</td><td>${netAvg==null?'—':netAvg.toFixed(1)}</td><td>${h==null?'—':h.toFixed(1)}</td></tr>`}).join('');roundRows.innerHTML=data.rounds.map((r,i)=>`<tr><td>${esc(r.golfer)}</td><td>${esc(r.date||'')}</td><td>${esc(r.course||'')}</td><td>${r.gross}</td><td>${r.net??'—'}</td><td>${diff(r).toFixed(1)}</td><td><button class="delete" onclick="removeRound(${i})">Delete</button></td></tr>`).join('');stats.innerHTML=`<div class="stat"><strong>${Object.keys(groups).length}</strong><span>Golfers tracked</span></div><div class="stat"><strong>${data.rounds.length}</strong><span>Rounds recorded</span></div><div class="stat"><strong>${data.courses.length}</strong><span>Scheduled course stops</span></div>`;renderCourses();renderLodging();renderRestaurants();renderPhotos();if(data.trip.name)tripName.value=data.trip.name;if(data.trip.destination)destination.value=data.trip.destination;if(data.trip.dates)tripDates.value=data.trip.dates}
 function addCourse(){if(!courseName.value.trim()){alert('Enter a course name');return}data.courses.push({name:courseName.value,address:courseAddress.value,date:courseDate.value,tee:teeTime.value,drive:+driveMinutes.value||0});save();render();['courseName','courseAddress','courseDate','teeTime','driveMinutes'].forEach(id=>document.getElementById(id).value='')}
 function renderCourses(){ /* Shared schedule is rendered by Supabase integration. */ }
-function removeCourse(i){data.courses.splice(i,1);save();render()}function saveLodging(){data.lodging={name:stayName.value,address:stayAddress.value,in:checkIn.value,out:checkOut.value,contact:stayContact.value,notes:stayNotes.value};save();renderLodging()}function renderLodging(){let l=data.lodging||{};lodgingDisplay.innerHTML=l.name?`<hr><h3>${esc(l.name)}</h3><p>${esc(l.address||'')} · ${esc(l.in||'')} to ${esc(l.out||'')}</p><p>${esc(l.contact||'')}</p><p>${esc(l.notes||'')}</p><a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.address||l.name)}">Map</a>`:'';if(l.name){stayName.value=l.name;stayAddress.value=l.address||'';checkIn.value=l.in||'';checkOut.value=l.out||'';stayContact.value=l.contact||'';stayNotes.value=l.notes||''}}
+function removeCourse(i){data.courses.splice(i,1);save();render()}function saveLodging(){data.lodging={name:stayName.value,address:stayAddress.value,in:checkIn.value,out:checkOut.value,contact:stayContact.value,notes:stayNotes.value};save();renderLodging()}function renderLodging(){ /* Shared lodging is rendered by Supabase integration. */ }
 function addRestaurant(){if(!restaurantName.value.trim()){alert('Enter a restaurant name');return}data.restaurants.push({name:restaurantName.value,near:restaurantNear.value,link:restaurantLink.value,notes:restaurantNotes.value});save();renderRestaurants();['restaurantName','restaurantNear','restaurantLink','restaurantNotes'].forEach(id=>document.getElementById(id).value='')}
 function renderRestaurants(){restaurantList.innerHTML=data.restaurants.map((r,i)=>{let q=r.link||r.near||r.name,href=/^https?:\/\//i.test(q)?q:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);return `<div class="card"><h3>${esc(r.name)}</h3><p>${esc(r.near||'')}</p><p>${esc(r.notes||'')}</p><a target="_blank" rel="noopener" href="${href}">Map / restaurant link</a> <button class="delete" onclick="removeRestaurant(${i})">Remove</button></div>`}).join('')}function removeRestaurant(i){data.restaurants.splice(i,1);save();renderRestaurants()}
 function addPhotos(e){Array.from(e.target.files||[]).forEach(f=>{if(f.size>2*1024*1024){alert(`${f.name} is over 2 MB; resize it before adding.`);return}let rd=new FileReader();rd.onload=()=>{data.photos.push({name:f.name,src:rd.result});save();renderPhotos()};rd.readAsDataURL(f)});e.target.value=''}function renderPhotos(){if(!document.getElementById('photoGrid'))return;photoGrid.innerHTML=data.photos.map((p,i)=>`<figure><img src="${p.src}" alt="${esc(p.name)}"><figcaption>${esc(p.name)} <button class="delete" onclick="removePhoto(${i})">Remove</button></figcaption></figure>`).join('')}function removePhoto(i){data.photos.splice(i,1);save();renderPhotos()}
@@ -716,6 +716,63 @@ document.getElementById('refreshCourses').onclick = loadSharedCourses;
 tripSelect.addEventListener('change', loadSharedCourses);
 client.auth.onAuthStateChange(event => { if(event === 'SIGNED_OUT') { ++courseRequest; courseList.replaceChildren(); courseStatus.textContent = 'Please sign in first.'; } });
 courseStatus.textContent = 'Select your annual trip to view shared courses.';
+
+const lodgingStatus = document.getElementById('lodgingStatus');
+const lodgingSave = document.getElementById('sharedSaveLodging');
+const lodgingFields = {stayName:'property_name',stayAddress:'address',checkIn:'check_in',checkOut:'check_out',stayContact:'reservation_contact',stayNotes:'notes'};
+let lodgingRequest = 0;
+function clearLodging() {
+  for(const id of Object.keys(lodgingFields)) document.getElementById(id).value='';
+  document.getElementById('lodgingDisplay').replaceChildren();
+}
+async function loadSharedLodging() {
+  const request = ++lodgingRequest;
+  const trip = tripSelect.value;
+  clearLodging(); lodgingSave.disabled=true;
+  lodgingStatus.textContent='Loading shared lodging...';
+  try {
+    const {data:auth,error:authError}=await client.auth.getSession();
+    if(authError) throw authError;
+    if(!auth.session) throw new Error('Please sign in first.');
+    if(!trip) throw new Error('Please select an annual golf trip.');
+    const {data:row,error}=await client.from('golf_lodging').select('property_name,address,check_in,check_out,reservation_contact,notes').eq('trip_id',trip).maybeSingle();
+    if(error) throw error;
+    if(request!==lodgingRequest || trip!==tripSelect.value) return;
+    if(row) {
+      for(const [id,key] of Object.entries(lodgingFields)) document.getElementById(id).value=row[key]??'';
+      const link=document.createElement('a');
+      link.textContent='View lodging on map'; link.target='_blank'; link.rel='noopener noreferrer';
+      link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(row.address||row.property_name);
+      document.getElementById('lodgingDisplay').appendChild(link);
+    }
+    lodgingStatus.textContent=row?'Shared lodging loaded.':'No shared lodging for this trip yet.';
+    lodgingSave.disabled=false;
+  } catch(e) {if(request===lodgingRequest) lodgingStatus.textContent=e.message;}
+}
+lodgingSave.onclick=async()=>{
+  const trip=tripSelect.value, request=lodgingRequest;
+  lodgingSave.disabled=true;
+  try {
+    const {data:auth,error:authError}=await client.auth.getSession();
+    if(authError) throw authError;
+    if(!auth.session || !trip) throw new Error('Sign in and select a trip first.');
+    if(request!==lodgingRequest || trip!==tripSelect.value) return;
+    const row={trip_id:trip};
+    for(const [id,key] of Object.entries(lodgingFields)) row[key]=document.getElementById(id).value.trim()||null;
+    if(!row.property_name) throw new Error('Enter a property name.');
+    if(row.check_in && row.check_out && row.check_out<row.check_in) throw new Error('Check-out must not precede check-in.');
+    const {data:saved,error}=await client.from('golf_lodging').upsert(row,{onConflict:'trip_id'}).select('trip_id').single();
+    if(error) throw error;
+    if(request===lodgingRequest && trip===tripSelect.value) {await loadSharedLodging(); if(lodgingStatus.textContent==='Shared lodging loaded.') lodgingStatus.textContent='Shared lodging saved successfully.';}
+  } catch(e) {if(request===lodgingRequest) lodgingStatus.textContent=e.message;}
+  finally {if(request===lodgingRequest) lodgingSave.disabled=false;}
+};
+document.getElementById('refreshLodging').onclick=loadSharedLodging;
+tripSelect.addEventListener('change',loadSharedLodging);
+client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++lodgingRequest;clearLodging();lodgingSave.disabled=true;lodgingStatus.textContent='Please sign in first.';}});
+lodgingSave.disabled=true;
+lodgingStatus.textContent='Select your annual trip to view shared lodging.';
+
 
 }
   }
