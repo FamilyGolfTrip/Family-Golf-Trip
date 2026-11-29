@@ -17,7 +17,7 @@
 <section class="panel active" id="scores"><div class="card"><h2>Score dashboard</h2><div class="grid" id="stats"></div><p class="small">Handicap estimate uses the average of the lowest 8 score differentials from the available 20 (or the best 3 when fewer than 20 rounds are entered), multiplied by 0.96. This is a simplified estimate—not an official WHS Handicap Index calculation.</p></div><div class="card"><h3>Add a round</h3><div class="grid"><div><label>Golfer</label><input id="golfer" placeholder="Name"></div><div><label>Date</label><input id="roundDate" type="date"></div><div><label>Course</label><input id="roundCourse" placeholder="Course name"></div><div><label>Gross score</label><input id="gross" type="number" min="1" placeholder="Score"></div><div><label>Course rating</label><input id="rating" type="number" step="0.1" value="72"></div><div><label>Slope rating</label><input id="slope" type="number" value="113"></div><div><label>Net score (optional)</label><input id="net" type="number" min="1" placeholder="If known"></div></div><button class="action" onclick="addRound()">Add score</button><label>Import scores CSV</label><input type="file" id="csv" accept=".csv,text/csv" onchange="importCSV(event)"><p class="small">CSV headers: golfer,date,course,gross,rating,slope,net. Each row is one round.</p></div><div class="card"><h3>Golfer averages & handicap estimates</h3><div class="scroll"><table><thead><tr><th>Golfer</th><th>Rounds</th><th>Gross avg</th><th>Net avg</th><th>Estimated index</th></tr></thead><tbody id="summary"></tbody></table></div></div><div class="card"><h3>All rounds</h3><div class="scroll"><table><thead><tr><th>Golfer</th><th>Date</th><th>Course</th><th>Gross</th><th>Net</th><th>Differential</th><th></th></tr></thead><tbody id="roundRows"></tbody></table></div></div></section>
 <section class="panel" id="schedule"><div class="card"><h2>Courses & tee-time travel planner</h2><p class="small">Enter driving duration manually (or check directions in Maps). The app calculates when to leave to arrive 45 minutes before tee time.</p><div class="grid"><div><label>Course</label><input id="courseName" placeholder="Course name"></div><div><label>Address</label><input id="courseAddress" placeholder="Course address"></div><div><label>Date</label><input id="courseDate" type="date"></div><div><label>Tee time</label><input id="teeTime" type="time"></div><div><label>Drive time (minutes)</label><input id="driveMinutes" type="number" min="0" placeholder="e.g. 25"></div></div><button class="action" id="sharedAddCourse">Add course / tee time</button><button class="action secondary" id="refreshCourses">Refresh shared schedule</button><p id="courseStatus" role="status"></p><div id="courseList"></div></div></section>
 <section class="panel" id="lodging"><div class="card"><h2>Lodging details</h2><div class="grid"><div><label>Property / hotel / rental</label><input id="stayName" placeholder="Property name"></div><div><label>Address</label><input id="stayAddress" placeholder="Address"></div><div><label>Check-in</label><input id="checkIn" type="date"></div><div><label>Check-out</label><input id="checkOut" type="date"></div><div><label>Reservation / contact</label><input id="stayContact" placeholder="Confirmation or phone"></div></div><label>Notes</label><textarea id="stayNotes" rows="3" placeholder="Room details, directions, parking, etc."></textarea><button class="action" id="sharedSaveLodging">Save lodging</button><button class="action secondary" id="refreshLodging">Refresh shared lodging</button><p id="lodgingStatus" role="status"></p><div id="lodgingDisplay"></div></div></section>
-<section class="panel" id="food"><div class="card"><h2>Restaurants near the courses</h2><p class="small">Add restaurants the group likes. Use the course/address to open a map search.</p><div class="grid"><div><label>Restaurant</label><input id="restaurantName" placeholder="Restaurant name"></div><div><label>Near course / town</label><input id="restaurantNear" placeholder="Course or location"></div><div><label>Address / link</label><input id="restaurantLink" placeholder="Address or website"></div><div><label>Notes</label><input id="restaurantNotes" placeholder="Cuisine, group size, favorites"></div></div><button class="action" onclick="addRestaurant()">Add restaurant</button><div id="restaurantList"></div></div></section>
+<section class="panel" id="food"><div class="card"><h2>Restaurants near the courses</h2><p class="small">Add restaurants the group likes. Use the course/address to open a map search.</p><div class="grid"><div><label>Restaurant</label><input id="restaurantName" placeholder="Restaurant name"></div><div><label>Near course / town</label><input id="restaurantNear" placeholder="Course or location"></div><div><label>Address / link</label><input id="restaurantLink" placeholder="Address or website"></div><div><label>Notes</label><input id="restaurantNotes" placeholder="Cuisine, group size, favorites"></div></div><button class="action" id="sharedAddRestaurant">Add restaurant</button><button class="action secondary" id="refreshRestaurants">Refresh shared restaurants</button><p id="restaurantStatus" role="status"></p><div id="restaurantList"></div></div></section>
 <section class="panel" id="photos">
   <div class="card">
     <h2>Shared Family Photo Album</h2>
@@ -42,7 +42,7 @@ function addCourse(){if(!courseName.value.trim()){alert('Enter a course name');r
 function renderCourses(){ /* Shared schedule is rendered by Supabase integration. */ }
 function removeCourse(i){data.courses.splice(i,1);save();render()}function saveLodging(){data.lodging={name:stayName.value,address:stayAddress.value,in:checkIn.value,out:checkOut.value,contact:stayContact.value,notes:stayNotes.value};save();renderLodging()}function renderLodging(){ /* Shared lodging is rendered by Supabase integration. */ }
 function addRestaurant(){if(!restaurantName.value.trim()){alert('Enter a restaurant name');return}data.restaurants.push({name:restaurantName.value,near:restaurantNear.value,link:restaurantLink.value,notes:restaurantNotes.value});save();renderRestaurants();['restaurantName','restaurantNear','restaurantLink','restaurantNotes'].forEach(id=>document.getElementById(id).value='')}
-function renderRestaurants(){restaurantList.innerHTML=data.restaurants.map((r,i)=>{let q=r.link||r.near||r.name,href=/^https?:\/\//i.test(q)?q:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);return `<div class="card"><h3>${esc(r.name)}</h3><p>${esc(r.near||'')}</p><p>${esc(r.notes||'')}</p><a target="_blank" rel="noopener" href="${href}">Map / restaurant link</a> <button class="delete" onclick="removeRestaurant(${i})">Remove</button></div>`}).join('')}function removeRestaurant(i){data.restaurants.splice(i,1);save();renderRestaurants()}
+function renderRestaurants(){ /* Shared restaurants rendered by Supabase. */ }function removeRestaurant(i){data.restaurants.splice(i,1);save();renderRestaurants()}
 function addPhotos(e){Array.from(e.target.files||[]).forEach(f=>{if(f.size>2*1024*1024){alert(`${f.name} is over 2 MB; resize it before adding.`);return}let rd=new FileReader();rd.onload=()=>{data.photos.push({name:f.name,src:rd.result});save();renderPhotos()};rd.readAsDataURL(f)});e.target.value=''}function renderPhotos(){if(!document.getElementById('photoGrid'))return;photoGrid.innerHTML=data.photos.map((p,i)=>`<figure><img src="${p.src}" alt="${esc(p.name)}"><figcaption>${esc(p.name)} <button class="delete" onclick="removePhoto(${i})">Remove</button></figcaption></figure>`).join('')}function removePhoto(i){data.photos.splice(i,1);save();renderPhotos()}
 function exportData(){let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='family-golf-trip-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}function restoreData(e){let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{data=JSON.parse(rd.result);save();render();alert('Backup restored')}catch(x){alert('Invalid backup file')}};rd.readAsText(f)}function resetApp(){if(confirm('Clear all trip data saved in this browser? Export a backup first if needed.')){data={trip:{},rounds:[],courses:[],lodging:{},restaurants:[],photos:[]};save();location.reload()}}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 render();
@@ -772,6 +772,51 @@ tripSelect.addEventListener('change',loadSharedLodging);
 client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++lodgingRequest;clearLodging();lodgingSave.disabled=true;lodgingStatus.textContent='Please sign in first.';}});
 lodgingSave.disabled=true;
 lodgingStatus.textContent='Select your annual trip to view shared lodging.';
+const restaurantStatus=document.getElementById('restaurantStatus');
+const restaurantAdd=document.getElementById('sharedAddRestaurant');
+const sharedRestaurantList=document.getElementById('restaurantList');
+let restaurantRequest=0;
+async function loadSharedRestaurants(){
+ const request=++restaurantRequest, trip=tripSelect.value;
+ sharedRestaurantList.replaceChildren(); restaurantAdd.disabled=true;
+ restaurantStatus.textContent='Loading shared restaurants...';
+ try {
+  const {data:auth,error:authError}=await client.auth.getSession();
+  if(authError) throw authError;
+  if(!auth.session || !trip) throw new Error('Sign in and select an annual golf trip first.');
+  const {data:rows,error}=await client.from('golf_restaurants').select('id,restaurant_name,near_course,address_link,notes,created_by').eq('trip_id',trip).order('created_at');
+  if(error) throw error;
+  if(request!==restaurantRequest || trip!==tripSelect.value) return;
+  for(const r of rows){
+   const card=document.createElement('div'); card.className='card';
+   for(const [tag,value] of [['h3',r.restaurant_name],['p',r.near_course],['p',r.address_link],['p',r.notes]]){if(value){const el=document.createElement(tag);el.textContent=value;card.appendChild(el);}}
+   const link=document.createElement('a');link.target='_blank';link.rel='noopener noreferrer';link.textContent='Map / restaurant link';
+   const q=r.address_link || [r.restaurant_name,r.near_course].filter(Boolean).join(' ');
+   link.href=/^https?:\/\//i.test(q)?q:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);card.appendChild(link);
+   const remove=document.createElement('button');remove.className='delete';remove.textContent='Remove';
+   remove.onclick=async()=>{if(!confirm('Remove this shared restaurant for everyone?'))return;try{const {data:deleted,error}=await client.from('golf_restaurants').delete().eq('id',r.id).eq('trip_id',trip).select('id');if(error)throw error;if(!deleted?.length)throw new Error('Restaurant was not removed.');if(trip===tripSelect.value)await loadSharedRestaurants();}catch(e){alert(e.message);}};card.appendChild(remove);sharedRestaurantList.appendChild(card);
+  }
+  restaurantStatus.textContent=rows.length?'Shared restaurants loaded.':'No shared restaurants for this trip yet.';restaurantAdd.disabled=false;
+ }catch(e){if(request===restaurantRequest)restaurantStatus.textContent=e.message;}
+}
+restaurantAdd.onclick=async()=>{
+ const trip=tripSelect.value, request=restaurantRequest;restaurantAdd.disabled=true;
+ try{
+  const {data:auth,error:authError}=await client.auth.getSession();if(authError)throw authError;
+  if(!auth.session||!trip)throw new Error('Sign in and select a trip first.');
+  if(request!==restaurantRequest||trip!==tripSelect.value)return;
+  const val=id=>document.getElementById(id).value.trim();
+  const row={trip_id:trip,restaurant_name:val('restaurantName'),near_course:val('restaurantNear'),address_link:val('restaurantLink'),notes:val('restaurantNotes'),created_by:auth.session.user.id};
+  if(!row.restaurant_name)throw new Error('Enter a restaurant name.');
+  const {error}=await client.from('golf_restaurants').insert(row);if(error)throw error;
+  if(request===restaurantRequest&&trip===tripSelect.value){['restaurantName','restaurantNear','restaurantLink','restaurantNotes'].forEach(id=>document.getElementById(id).value='');await loadSharedRestaurants();if(trip===tripSelect.value&&restaurantStatus.textContent==='Shared restaurants loaded.')restaurantStatus.textContent='Shared restaurant saved successfully.';}
+ }catch(e){if(request===restaurantRequest)restaurantStatus.textContent=e.message;}finally{if(request===restaurantRequest)restaurantAdd.disabled=false;}
+};
+document.getElementById('refreshRestaurants').onclick=loadSharedRestaurants;
+tripSelect.addEventListener('change',()=>{['restaurantName','restaurantNear','restaurantLink','restaurantNotes'].forEach(id=>document.getElementById(id).value='');loadSharedRestaurants();});
+client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++restaurantRequest;sharedRestaurantList.replaceChildren();restaurantAdd.disabled=true;restaurantStatus.textContent='Please sign in first.';}});
+restaurantAdd.disabled=true;restaurantStatus.textContent='Select your annual trip to view shared restaurants.';
+
 
 
 }
