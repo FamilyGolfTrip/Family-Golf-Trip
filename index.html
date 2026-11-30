@@ -775,7 +775,16 @@ async function loadScores(){
   try {
     const trip=await scoreTrip();
     const {data:rows,error}=await client.from('golf_scores').select('gross_score,net_score,course_rating,slope_rating,golfers(name),golf_rounds!inner(course_name,round_date,trip_id,round_number)').eq('golf_rounds.trip_id',trip);
-    if(error) throw error;
+  if(error) throw error;
+const history=[];
+const pageSize=500;
+for(let offset=0;;offset+=pageSize){
+const {data:batch,error:historyError}=await client.from('golf_scores').select('gross_score,course_rating,slope_rating,golfers(name),golf_rounds!inner(round_date,round_number)').order('id',{ascending:true}).range(offset,offset+pageSize-1);
+if(historyError)throw historyError;
+history.push(...batch);
+if(batch.length<pageSize)break;
+}
+    
     const {count,error:ce}=await client.from('golf_course_schedule').select('id',{count:'exact',head:true}).eq('trip_id',trip);
     if(request!==scoreRequest || trip!==tripSelect.value)return;
     const groups=new Map();
@@ -785,7 +794,23 @@ async function loadScores(){
       if(!groups.has(r.golfer))groups.set(r.golfer,[]);groups.get(r.golfer).push(r);
       append('roundRows',[r.golfer,r.date,r.course+' (Round '+row.golf_rounds.round_number+')',r.gross,r.net??'—',r.slope>0?diff(r).toFixed(1):'—','']);
     }
-    for(const [name,rs] of groups){const ns=rs.filter(r=>r.net!==null);const valid=rs.filter(r=>r.slope>0&&r.rating>0).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20);const h=handicap(valid);append('summary',[name,rs.length,(rs.reduce((a,r)=>a+r.gross,0)/rs.length).toFixed(1),ns.length?(ns.reduce((a,r)=>a+r.net,0)/ns.length).toFixed(1):'—',h===null?'—':h.toFixed(1)]);}
+    const careerGroups=new Map();
+for(const row of history){
+const name=row.golfers?.name;
+const r={gross:Number(row.gross_score),rating:Number(row.course_rating),slope:Number(row.slope_rating),date:row.golf_rounds.round_date,round:Number(row.golf_rounds.round_number)};
+if(!name||r.gross<=0||r.rating<=0||r.slope<=0)continue;
+if(!careerGroups.has(name))careerGroups.set(name,[]);
+careerGroups.get(name).push(r);
+}
+for(const name of careerGroups.keys()){
+if(!groups.has(name))groups.set(name,[]);
+}
+for(const [name,rs] of groups){
+const ns=rs.filter(r=>r.net!==null);
+const valid=(careerGroups.get(name)||[]).sort((a,b)=>b.date.localeCompare(a.date)||b.round-a.round).slice(0,20);
+const h=handicap(valid);
+append('summary',[name,rs.length,rs.length?(rs.reduce((a,r)=>a+r.gross,0)/rs.length).toFixed(1):'-',ns.length?(ns.reduce((a,r)=>a+r.net,0)/ns.length).toFixed(1):'-',h===null?'-':h.toFixed(1)]);
+}
     document.getElementById('stats').innerHTML=[[groups.size,'Golfers tracked'],[rows.length,'Scores recorded'],[ce?'—':count,'Scheduled course stops']].map(([n,label])=>`<div class="stat"><strong>${n}</strong><span>${label}</span></div>`).join('');
     scoreStatus.textContent=rows.length?'Shared scores loaded.':'No shared scores for this trip yet.';
   }catch(e){if(request===scoreRequest)scoreStatus.textContent=e.message;}
@@ -796,7 +821,18 @@ async function saveSharedScore(v,trip){
  if(manual!==''&&(!Number.isFinite(Number(manual))||Number(manual)<1))throw new Error('Invalid net score.');
  const {data:players,error}=await client.from('golfers').select('id,handicap_index').eq('name',name);if(error)throw error;
  if(players.length!==1)throw new Error(players.length?'Duplicate golfer names.':'Add golfer to database first: '+name);
- const player=players[0],h=player.handicap_index==null?null:Number(player.handicap_index),playing=h===null?null:Math.round(h*slope/113+rating-par);
+ const player=players[0];
+const past=[];
+const pageSize=500;
+for(let offset=0;;offset+=pageSize){
+const {data:batch,error:pastError}=await client.from('golf_scores').select('gross_score,course_rating,slope_rating,golf_rounds!inner(round_date,round_number)').eq('golfer_id',player.id).lte('golf_rounds.round_date',date).order('id',{ascending:true}).range(offset,offset+pageSize-1);
+if(pastError)throw pastError;
+past.push(...batch);
+if(batch.length<pageSize)break;
+}
+const prior=past.filter(r=>r.golf_rounds.round_date<date||(r.golf_rounds.round_date===date&&Number(r.golf_rounds.round_number)<Number(v.round_number||1))).map(r=>({gross:Number(r.gross_score),rating:Number(r.course_rating),slope:Number(r.slope_rating),date:r.golf_rounds.round_date,round:Number(r.golf_rounds.round_number)})).filter(r=>r.gross>0&&r.rating>0&&r.slope>0).sort((a,b)=>b.date.localeCompare(a.date)||b.round-a.round).slice(0,20);
+const h=handicap(prior);
+const playing=h===null?null:Math.round(h*slope/113+rating-par);
  if(trip!==tripSelect.value)throw new Error('Trip changed.');
  const number=Number(v.round_number || 1);
  if(!Number.isInteger(number)||number<1)throw new Error('Round number must be a positive integer.');
