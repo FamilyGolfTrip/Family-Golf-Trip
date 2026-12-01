@@ -831,7 +831,7 @@ past.push(...batch);
 if(batch.length<pageSize)break;
 }
 const prior=past.filter(r=>r.golf_rounds.round_date<date||(r.golf_rounds.round_date===date&&Number(r.golf_rounds.round_number)<Number(v.round_number||1))).map(r=>({gross:Number(r.gross_score),rating:Number(r.course_rating),slope:Number(r.slope_rating),date:r.golf_rounds.round_date,round:Number(r.golf_rounds.round_number)})).filter(r=>r.gross>0&&r.rating>0&&r.slope>0).sort((a,b)=>b.date.localeCompare(a.date)||b.round-a.round).slice(0,20);
-const h=handicap(prior);
+const {data:locked,error:lockedError}=await client.from('golf_trip_handicaps').select('starting_handicap').eq('trip_id',trip).eq('golfer_id',player.id).maybeSingle(); if(lockedError)throw lockedError; const h=locked?.starting_handicap!=null?Number(locked.starting_handicap):handicap(prior);
 const playing=h===null?null:Math.round(h*slope/113+rating-par);
  if(trip!==tripSelect.value)throw new Error('Trip changed.');
  const number=Number(v.round_number || 1);
