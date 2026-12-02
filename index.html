@@ -861,6 +861,19 @@ document.getElementById('refreshScores').onclick=loadScores;
 tripSelect.addEventListener('change',loadScores);
 client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++scoreRequest;clearScoreView();scoreStatus.textContent='Please sign in.';}});
 clearScoreView();
+    document.getElementById('refreshHallOfFame').onclick = async () => {
+  const status = document.getElementById('hallOfFameStatus');
+  status.textContent = 'Loading Hall of Fame...';
+  try {
+    const {data, error} = await client
+      .from('golf_trip_finalizations')
+      .select('trip_id, finalized_at');
+    if (error) throw error;
+    status.textContent = 'Finalized tournaments found: ' + data.length;
+  } catch (e) {
+    status.textContent = 'Hall of Fame error: ' + e.message;
+  }
+};
 }
   }
 </script>
