@@ -863,14 +863,195 @@ client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++scoreRequest;cl
 clearScoreView();
     document.getElementById('refreshHallOfFame').onclick = async () => {
   const status = document.getElementById('hallOfFameStatus');
+  const out = document.getElementById('hallOfFameResults');
+  out.replaceChildren();
   status.textContent = 'Loading Hall of Fame...';
+
   try {
-    const {data, error} = await client
+    const {data: finals, error} = await client
       .from('golf_trip_finalizations')
       .select('trip_id, finalized_at');
+
     if (error) throw error;
-    status.textContent = 'Finalized tournaments found: ' + data.length;
+
+    const {data: trips, error: tripError} = await client
+      .from('golf_trips')
+      .select('*')
+      .order('trip_year', {ascending: false});
+
+    if (tripError) throw tripError;
+
+    const finalized = new Set(finals.map(f => f.trip_id));
+    const victories = new Map();
+    const champions = [];
+    let bestGross = Infinity;
+    let bestNet = Infinity;
+    let grossRecords = [];
+    let netRecords = [];
+
+    function addTable(title, headers, rows) {
+      const h = document.createElement('h3');
+      h.textContent = title;
+      out.appendChild(h);
+
+      const wrap = document.createElement('div');
+      wrap.style.overflowX = 'auto';
+      const table = document.createElement('table');
+      const head = table.insertRow();
+
+      headers.forEach(label => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        head.appendChild(th);
+      });
+
+      rows.forEach(values => {
+        const row = table.insertRow();
+        values.forEach(value => {
+          row.insertCell().textContent = value;
+        });
+      });
+
+      wrap.appendChild(table);
+      out.appendChild(wrap);
+    }
+
+    for (const trip of trips.filter(t => finalized.has(t.id))) {
+      const scores = [];
+      for (let offset = 0; ; offset += 500) {
+        const {data: batch, error: scoreError} = await client
+          .from('golf_scores')
+          .select('golfer_id,gross_score,net_score,golfers(name),golf_rounds!inner(trip_id,course_name,round_date)')
+          .eq('golf_rounds.trip_id', trip.id)
+          .order('id')
+          .range(offset, offset + 499);
+
+        if (scoreError) throw scoreError;
+        scores.push(...batch);
+        if (batch.length < 500) break;
+      }
+
+      const players = new Map();
+
+      for (const s of scores) {
+        if (s.gross_score == null) continue;
+
+        const name = s.golfers?.name || 'Unknown';
+        const gross = Number(s.gross_score);
+        const net = s.net_score == null ? null : Number(s.net_score);
+
+        if (!players.has(s.golfer_id)) {
+          players.set(s.golfer_id, {
+            id: s.golfer_id,
+            name,
+            rounds: 0,
+            gross: 0,
+            net: 0,
+            netRounds: 0
+          });
+        }
+
+        const p = players.get(s.golfer_id);
+        p.rounds++;
+        p.gross += gross;
+
+        if (net !== null) {
+          p.net += net;
+          p.netRounds++;
+        }
+
+        const record = [
+          name,
+          trip.trip_year,
+          s.golf_rounds.course_name,
+          s.golf_rounds.round_date
+        ];
+
+        if (gross < bestGross) {
+          bestGross = gross;
+          grossRecords = [];
+        }
+        if (gross === bestGross) {
+          grossRecords.push([...record, gross]);
+        }
+
+        if (net !== null) {
+          if (net < bestNet) {
+            bestNet = net;
+            netRecords = [];
+          }
+          if (net === bestNet) {
+            netRecords.push([...record, net]);
+          }
+        }
+      }
+
+      function winners(mode) {
+        const eligible = [...players.values()].filter(p =>
+          p.rounds > 0 &&
+          (mode === 'gross' || p.netRounds === p.rounds)
+        );
+
+        if (!eligible.length) return [];
+
+        eligible.sort((a,b) =>
+          b.rounds - a.rounds || a[mode] - b[mode]
+        );
+
+        return eligible.filter(p =>
+          p.rounds === eligible[0].rounds &&
+          p[mode] === eligible[0][mode]
+        );
+      }
+
+      const grossWinners = winners('gross');
+      const netWinners = winners('net');
+
+      champions.push([
+        trip.trip_year,
+        grossWinners.map(p => p.name + ' (' + p.gross + ')').join(', ') || '-',
+        netWinners.map(p => p.name + ' (' + p.net + ')').join(', ') || '-'
+      ]);
+
+      for (const mode of ['gross', 'net']) {
+        const list = mode === 'gross' ? grossWinners : netWinners;
+
+        for (const p of list) {
+          if (!victories.has(p.id)) {
+            victories.set(p.id, {
+              name: p.name,
+              gross: 0,
+              net: 0
+            });
+          }
+          victories.get(p.id)[mode]++;
+        }
+      }
+    }
+
+    addTable('Annual Champions',
+      ['Year', 'Gross Champion', 'Net Champion'],
+      champions);
+
+    addTable('Career Victories',
+      ['Golfer', 'Gross Wins', 'Net Wins', 'Total Wins'],
+      [...victories.values()]
+        .sort((a,b) => (b.gross+b.net)-(a.gross+a.net))
+        .map(p => [p.name,p.gross,p.net,p.gross+p.net]));
+
+    addTable('Lowest Gross Round',
+      ['Golfer','Year','Course','Date','Score'],
+      grossRecords);
+
+    addTable('Lowest Net Round',
+      ['Golfer','Year','Course','Date','Score'],
+      netRecords);
+
+    status.textContent =
+      'Finalized tournaments found: ' + finals.length;
+
   } catch (e) {
+    out.replaceChildren();
     status.textContent = 'Hall of Fame error: ' + e.message;
   }
 };
