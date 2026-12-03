@@ -12,7 +12,29 @@
   </select>
   <p id="annualTripStatus">Select your annual golf trip.</p>
 </div>
-  <div class="card"><div class="grid"><div><label>Trip name</label><input id="tripName" placeholder="Annual Family Golf Trip"></div><div><label>Destination / year</label><input id="destination" placeholder="Town, courses, year"></div><div><label>Trip dates</label><input id="tripDates" placeholder="e.g. June 12–16"></div></div><button class="action" onclick="saveTrip()">Save trip details</button></div>
+  <div class="card">
+  <div class="grid">
+    <div>
+      <label>Trip name</label>
+      <input id="tripName" placeholder="Annual Family Golf Trip">
+    </div>
+    <div>
+      <label>Destination / year</label>
+      <input id="destination" placeholder="Town, courses, year">
+    </div>
+    <div>
+      <label>Start date</label>
+      <input id="tripStartDate" type="date">
+    </div>
+    <div>
+      <label>End date</label>
+      <input id="tripEndDate" type="date">
+    </div>
+  </div>
+  <input id="tripDates" type="hidden">
+  <button class="action" onclick="saveTrip()">Save trip details</button>
+  <p id="sharedTripDetailsStatus"></p>
+</div>
 <nav class="tabs"><button class="tab active" onclick="showTab('scores',this)">Scores & handicaps</button><button class="tab" onclick="showTab('schedule',this)">Courses & schedule</button><button class="tab" onclick="showTab('lodging',this)">Lodging</button><button class="tab" onclick="showTab('food',this)">Restaurants</button><button class="tab" onclick="showTab('photos',this)">Photos</button><button class="tab" onclick="showTab('career',this);document.getElementById('refreshCareer').click()">Career Statistics</button><button class="tab" onclick="showTab('leaderboard',this);document.getElementById('refreshLeaderboard').click()">Tournament Leaderboard</button><button class="tab" onclick="showTab('hallOfFame',this);document.getElementById('refreshHallOfFame').click()">Hall of Fame</button></nav>
 <section class="panel" id="hallOfFame"><div class="card"><h2>🏆 Golf Trip Hall of Fame</h2><p>Annual champions, career victories and all-time golf records.</p><button class="action" id="refreshHallOfFame">Refresh Hall of Fame</button><p id="hallOfFameStatus"></p><div id="hallOfFameResults"></div></div></section><section class="panel" id="leaderboard"><div class="card"><h2>Tournament Leaderboard</h2><p>Live gross and net standings for the selected annual golf trip.</p><button class="action" id="refreshLeaderboard">Refresh Leaderboard</button><button class="action" id="finalizeTournament" disabled>Finalize Tournament</button><button class="action secondary" id="reopenTournament" disabled>Reopen Tournament</button><p id="finalizationStatus"></p><p id="leaderboardStatus"></p><div id="leaderboardResults"></div></div></section><section class="panel" id="career"><div class="card"><h2>Career Statistics</h2><p>Combined results from all annual golf trips.</p><button class="action" id="refreshCareer">Refresh Career Statistics</button><p id="careerStatus"></p><div id="careerResults"></div></div></section><section class="panel active" id="scores"><div class="card"><h2>Score dashboard</h2><div class="grid" id="stats"></div><p class="small">Handicap estimates use the most recent 20 rounds, with the number of lowest score differentials and adjustments based on the number of rounds played. A minimum of 3 rounds is required. This is an estimate, not an official WHS Handicap Index.</p></div><div class="card"><h3>Add a round</h3><div class="grid"><div><label>Golfer</label><input id="golfer" placeholder="Name"></div><div><label>Date</label><input id="roundDate" type="date"></div><div><label>Course</label><input id="roundCourse" placeholder="Course name"></div><div><label>Round number (at this course on this date)</label><input id="roundNumber" type="number" min="1" value="1"></div><div><label>Gross score</label><input id="gross" type="number" min="1" placeholder="Score"></div><div><label>Course rating</label><input id="rating" type="number" step="0.1" value="72"></div><div><label>Slope rating</label><input id="slope" type="number" value="113"></div><div><label>Course par</label><input id="scorePar" type="number" value="72" min="1"></div><div><label>Net score (optional)</label><input id="net" type="number" min="1" placeholder="If known"></div></div><button class="action" id="sharedAddScore">Add score</button><button class="action secondary" id="refreshScores">Refresh shared scores</button><p id="scoreStatus" role="status">Sign in and select a trip.</p><label>Import shared scores CSV</label><input type="file" id="sharedCSV" accept=".csv,text/csv"><p class="small">Headers: golfer,date,course,gross,rating,slope,par,net. Use YYYY-MM-DD dates. Existing golfers only. Optional round_number column (defaults to 1). Existing scores are skipped, not overwritten.</p></div><div class="card"><h3>Golfer averages & handicap estimates</h3><div class="scroll"><table><thead><tr><th>Golfer</th><th>Rounds</th><th>Gross avg</th><th>Net avg</th><th>Estimated index</th></tr></thead><tbody id="summary"></tbody></table></div></div><div class="card"><h3>All rounds</h3><div class="scroll"><table><thead><tr><th>Golfer</th><th>Date</th><th>Course</th><th>Gross</th><th>Net</th><th>Differential</th><th></th></tr></thead><tbody id="roundRows"></tbody></table></div></div></section>
 <section class="panel" id="schedule"><div class="card"><h2>Courses & tee-time travel planner</h2><p class="small">Enter driving duration manually (or check directions in Maps). The app calculates when to leave to arrive 45 minutes before tee time.</p><div class="grid"><div><label>Course</label><input id="courseName" placeholder="Course name"></div><div><label>Address</label><input id="courseAddress" placeholder="Course address"></div><div><label>Date</label><input id="courseDate" type="date"></div><div><label>Tee time</label><input id="teeTime" type="time"></div><div><label>Drive time (minutes)</label><input id="driveMinutes" type="number" min="0" placeholder="e.g. 25"></div></div><button class="action" id="sharedAddCourse">Add course / tee time</button><button class="action secondary" id="refreshCourses">Refresh shared schedule</button><p id="courseStatus" role="status"></p><div id="courseList"></div></div></section>
@@ -482,6 +504,91 @@ tripSelect.addEventListener('change', () => {
 client.auth.onAuthStateChange(() => {
   setTimeout(loadAnnualTrips, 0);
 });
+
+    async function loadSharedTripDetails() {
+  const status = document.getElementById('sharedTripDetailsStatus');
+  const selectedId = tripSelect.value;
+
+  document.getElementById('tripName').value = '';
+  document.getElementById('destination').value = '';
+  document.getElementById('tripStartDate').value = '';
+  document.getElementById('tripEndDate').value = '';
+
+  if (!selectedId) {
+    status.textContent = 'Select an annual trip.';
+    return;
+  }
+
+  try {
+    const { data: trip, error } = await client
+      .from('golf_trips')
+      .select('trip_name,destination,start_date,end_date')
+      .eq('id', selectedId)
+      .single();
+
+    if (tripSelect.value !== selectedId) return;
+    if (error) throw error;
+
+    document.getElementById('tripName').value =
+      trip.trip_name || '';
+    document.getElementById('destination').value =
+      trip.destination || '';
+    document.getElementById('tripStartDate').value =
+      trip.start_date || '';
+    document.getElementById('tripEndDate').value =
+      trip.end_date || '';
+
+    status.textContent = 'Shared trip details loaded.';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+window.saveTrip = async function () {
+  const status = document.getElementById('sharedTripDetailsStatus');
+  const selectedId = tripSelect.value;
+
+  if (!selectedId) {
+    status.textContent = 'Select an annual trip first.';
+    return;
+  }
+
+  const details = {
+    trip_name: document.getElementById('tripName').value.trim(),
+    destination: document.getElementById('destination').value.trim(),
+    start_date: document.getElementById('tripStartDate').value || null,
+    end_date: document.getElementById('tripEndDate').value || null
+  };
+
+  if (!details.trip_name || !details.destination) {
+    status.textContent = 'Enter a trip name and destination.';
+    return;
+  }
+
+  if (details.start_date && details.end_date &&
+      details.end_date < details.start_date) {
+    status.textContent = 'End date must follow start date.';
+    return;
+  }
+
+  try {
+    const { error } = await client
+      .from('golf_trips')
+      .update(details)
+      .eq('id', selectedId)
+      .select('id')
+      .single();
+
+    if (error) throw error;
+
+    await loadAnnualTrips();
+    status.textContent = 'Shared trip details saved successfully.';
+  } catch (error) {
+    status.textContent = 'Save error: ' + error.message;
+  }
+};
+
+tripSelect.addEventListener('change', loadSharedTripDetails);
   const photoStatus = document.getElementById('sharedPhotoStatus');
 const photoGallery = document.getElementById('sharedPhotoGrid');
 const photoInput = document.getElementById('sharedPhotoFiles');
