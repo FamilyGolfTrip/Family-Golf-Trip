@@ -584,7 +584,11 @@ window.saveTrip = async function () {
     await loadAnnualTrips();
     status.textContent = 'Shared trip details saved successfully.';
   } catch (error) {
+    if (error.code === 'PGRST116') {
+    status.textContent = 'Unable to save. This trip may be finalized or you may not have permission to edit it.';
+} else {
     status.textContent = 'Save error: ' + error.message;
+}
   }
 };
 
