@@ -885,7 +885,7 @@ const finalizeBtn=document.getElementById('finalizeTournament');const reopenBtn=
   scoreStatus.textContent='Loading shared scores...';
   try {
     const trip=await scoreTrip();
-    const {data:rows,error}=await client.from('golf_scores').select('gross_score,net_score,course_rating,slope_rating,golfers(name),golf_rounds!inner(course_name,round_date,trip_id,round_number)').eq('golf_rounds.trip_id',trip);
+    const {data:rows,error}=await client.from('golf_scores').select('id,gross_score,net_score,course_rating,slope_rating,golfers(name),golf_rounds!inner(course_name,round_date,trip_id,round_number)').eq('golf_rounds.trip_id',trip);
   if(error) throw error;
 const history=[];
 const pageSize=500;
@@ -897,13 +897,42 @@ if(batch.length<pageSize)break;
 }
     
     const {count,error:ce}=await client.from('golf_course_schedule').select('id',{count:'exact',head:true}).eq('trip_id',trip);
-    if(request!==scoreRequest || trip!==tripSelect.value)return;
+    const {data:isAdmin,error:adminError}=await client.rpc('is_family_admin');
+const {data:locked,error:lockError}=await client.from('golf_trip_finalizations').select('trip_id').eq('trip_id',trip).maybeSingle();
+const canDeleteScores=!adminError&&!lockError&&isAdmin===true&&!locked;
+if(request!==scoreRequest || trip!==tripSelect.value)return;
     const groups=new Map();
     const append=(id,values)=>{const tr=document.getElementById(id).insertRow();values.forEach(v=>tr.insertCell().textContent=v);};
     for(const row of rows){
       const r={golfer:row.golfers?.name||'Unknown golfer',gross:Number(row.gross_score),net:row.net_score==null?null:Number(row.net_score),rating:Number(row.course_rating),slope:Number(row.slope_rating),date:row.golf_rounds.round_date,course:row.golf_rounds.course_name};
       if(!groups.has(r.golfer))groups.set(r.golfer,[]);groups.get(r.golfer).push(r);
-      append('roundRows',[r.golfer,r.date,r.course+' (Round '+row.golf_rounds.round_number+')',r.gross,r.net??'—',r.slope>0?diff(r).toFixed(1):'—','']);
+     append('roundRows',[r.golfer,r.date,r.course+' (Round '+row.golf_rounds.round_number+')',r.gross,r.net??'-',r.slope>0?diff(r).toFixed(1):'-','']);
+const scoreCell=document.getElementById('roundRows').lastElementChild.lastElementChild;
+const deleteBtn=document.createElement('button');
+deleteBtn.textContent='Delete Score';
+deleteBtn.className='action secondary';
+deleteBtn.hidden=true;
+deleteBtn.style.display='none';
+if(canDeleteScores){
+  deleteBtn.hidden=false;
+  deleteBtn.style.display='';
+}
+deleteBtn.onclick=async()=>{
+  if(!canDeleteScores||trip!==tripSelect.value)return;
+  if(!confirm('Delete score for '+r.golfer+' at '+r.course+' on '+r.date+'?'))return;
+  deleteBtn.disabled=true;
+  try{
+    const {data,error}=await client.from('golf_scores').delete().eq('id',row.id).select('id');
+    if(error)throw error;
+    if(!data||data.length!==1)throw new Error('Score was not deleted. Check permissions or tournament lock.');
+    alert('Score deleted successfully.');
+    await loadScores();
+  }catch(e){
+    alert(e.message);
+    deleteBtn.disabled=false;
+  }
+};
+scoreCell.appendChild(deleteBtn);
     }
     const careerGroups=new Map();
 for(const row of history){
