@@ -1350,7 +1350,7 @@ clearScoreView();
     status.textContent = 'Hall of Fame error: ' + e.message;
   }
 };
-}
+
 client.auth.onAuthStateChange((event, session) => {
   accountLabel.textContent = session ? 'Signed in as: ' + (session.user.email || 'Family member') : 'Not signed in';
   signOutButton.style.display = session ? '' : 'none';
