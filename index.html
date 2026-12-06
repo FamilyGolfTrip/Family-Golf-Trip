@@ -2,9 +2,11 @@
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Family Golf Trip</title>
 <style>
 :root{--bg:#eef3ed;--ink:#18332b;--muted:#62736b;--card:#fff;--accent:#276749;--line:#d9e4dc;--gold:#d7b56d}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink)}header{background:linear-gradient(130deg,#153d2e,#397450);color:white;padding:26px 20px 24px}header h1{margin:0;font-size:27px}header p{margin:8px 0 0;opacity:.85}.wrap{max-width:1100px;margin:auto;padding:18px}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.tab{border:0;border-radius:999px;padding:11px 16px;background:#dce8df;color:var(--ink);font-weight:700;cursor:pointer}.tab.active{background:var(--accent);color:white}.panel{display:none}.panel.active{display:block}.card{background:var(--card);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 3px 12px #163b2d0d}.card h2,.card h3{margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.stat{background:#f3f7f3;border-radius:12px;padding:15px}.stat strong{font-size:25px;display:block}.stat span{font-size:13px;color:var(--muted)}label{display:block;font-size:13px;font-weight:700;margin:9px 0 5px}input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;font:inherit;color:var(--ink);background:white}button.action{background:var(--accent);color:white;border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;margin-top:10px}button.secondary{background:#e6efe8;color:var(--ink)}button.delete{background:#f6e5e1;color:#812d22;border:0;border-radius:8px;padding:6px 10px;cursor:pointer}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:10px 8px}th{color:var(--muted)}.scroll{overflow:auto}.small{font-size:13px;color:var(--muted)}.pill{background:#e5efe7;border-radius:999px;padding:4px 9px;font-size:12px}.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.photo-grid img{width:100%;height:auto;object-fit:contain;border-radius:12px}.photo-grid figure{margin:0}.photo-grid figcaption{padding:6px;font-size:12px}.notice{background:#fff8e9;padding:12px;border-radius:10px;color:#725520;font-size:13px}.footer{padding:14px;text-align:center;color:var(--muted);font-size:12px} @media(max-width:600px){header h1{font-size:23px}.wrap{padding:12px}.card{padding:14px}}
+
+[hidden]{display:none!important} #familyLogin{max-width:540px;margin:24px auto} #familyLogin button{margin:8px 8px 0 0} #privateApp{display:contents} #privateApp[hidden]{display:none!important}
 </style></head><body>
 <header><h1>⛳ Family Golf Trip</h1><p>Your shared hub for rounds, handicaps, travel, lodging, photos & food.</p></header><main class="wrap">
-<div class="card" id="annualTripPanel">
+<div id="privateApp" hidden inert><div class="card" id="annualTripPanel">
   <h2>Annual Golf Trips</h2>
   <label for="annualTripSelect">Select Annual Trip</label>
   <select id="annualTripSelect">
@@ -51,7 +53,7 @@
     <div class="photo-grid" id="sharedPhotoGrid"></div>
   </div>
 </section>
-<div class="card"><button class="action secondary" onclick="exportData()">Export trip backup (JSON)</button><label>Restore backup</label><input type="file" accept="application/json,.json" onchange="restoreData(event)"><button class="action delete" onclick="resetApp()">Clear this browser's trip data</button></div><div class="footer">Shared scores, courses, lodging, restaurants and photos. Browser backups cover local data only.</div></main>
+<div class="card"><button class="action secondary" onclick="exportData()">Export trip backup (JSON)</button><label>Restore backup</label><input type="file" accept="application/json,.json" onchange="restoreData(event)"><button class="action delete" onclick="resetApp()">Clear this browser's trip data</button></div><div class="footer">Shared scores, courses, lodging, restaurants and photos. Browser backups cover local data only.</div></div></main>
 <script>
 const KEY='familyGolfTrip_v1';let data={trip:{},rounds:[],courses:[],lodging:{},restaurants:[],photos:[]};try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved)data=saved}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alert('Storage limit reached. Export your data and remove some photos.')}}function showTab(id,btn){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active')}
@@ -74,8 +76,9 @@ render();
 {
   const panel = document.createElement('section');
   panel.className = 'card';
+  panel.id = 'familyLogin';
   panel.innerHTML = `
-    <h2>Family sign-in</h2>
+    <h2>Family sign-in</h2><p>Private access for approved family members.</p>
     <form>
       <label>Email <input name="email" type="email" autocomplete="username" required></label>
       <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
@@ -96,6 +99,8 @@ render();
       'https://alyxvykgbhfuqeyylusj.supabase.co',
       'sb_publishable_qylxW5EaungFBEaXNzFpGw_Dsj2ihC4'
     );
+const privateApp = document.getElementById('privateApp');
+let approvedAccess = false, adminAccess = false, accessRequest = 0, recoveryMode = false, lastUser = null;
 const accountLabel = document.createElement('p');
 accountLabel.setAttribute('role', 'status');
 const signOutButton = document.createElement('button');
@@ -105,11 +110,6 @@ signOutButton.textContent = 'Sign out';
 signOutButton.style.display = 'none';
 panel.insertBefore(accountLabel, status);
 panel.insertBefore(signOutButton, status);
-client.auth.onAuthStateChange((event, session) => {
-  accountLabel.textContent = session ? 'Signed in as: ' + (session.user.email || 'Family member') : 'Not signed in';
-  signOutButton.style.display = session ? '' : 'none';
-  if (event === 'SIGNED_OUT') form.elements.password.value = '';
-});
 signOutButton.addEventListener('click', async () => {
   signOutButton.disabled = true;
   try {
@@ -142,6 +142,7 @@ resetButton.addEventListener('click', async () => {
     : 'Check your email for a password reset link.';
 });client.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY') {
+    recoveryMode = true;
     form.hidden = true;
 
     const recoveryForm = document.createElement('form');
@@ -190,9 +191,7 @@ resetButton.addEventListener('click', async () => {
           email: form.elements.email.value.trim(),
           password: form.elements.password.value
         });
-        status.textContent = error
-          ? 'Sign-in failed: ' + error.message
-          : 'Signed in successfully.';
+        if (error) status.textContent = 'Sign-in failed: ' + error.message;
       } catch (error) {
         status.textContent = 'Sign-in failed: ' + error.message;
       } finally {
@@ -202,9 +201,10 @@ resetButton.addEventListener('click', async () => {
     });const testButton = document.createElement('button');
 testButton.type = 'button';
 testButton.textContent = 'Test Database Connection';
-panel.appendChild(testButton);
+testButton.hidden = true; panel.appendChild(testButton);
 
 testButton.addEventListener('click', async () => {
+  if (!adminAccess) return;
   const { data: golfers, error } = await client
     .from('golfers')
     .select('id, name');
@@ -215,9 +215,10 @@ testButton.addEventListener('click', async () => {
 });const addGolferButton = document.createElement('button');
 addGolferButton.type = 'button';
 addGolferButton.textContent = 'Add Golfer to Database';
-panel.appendChild(addGolferButton);
+addGolferButton.hidden = true; panel.appendChild(addGolferButton);
 
 addGolferButton.addEventListener('click', async () => {
+  if (!adminAccess) return;
   const name = prompt('Enter golfer name:');
   if (!name || !name.trim()) return;
 
@@ -234,9 +235,10 @@ addGolferButton.addEventListener('click', async () => {
     const handicapButton = document.createElement('button');
 handicapButton.type = 'button';
 handicapButton.textContent = 'Set Golfer Handicap';
-panel.appendChild(handicapButton);
+handicapButton.hidden = true; panel.appendChild(handicapButton);
 
 handicapButton.addEventListener('click', async () => {
+  if (!adminAccess) return;
   try {
     const name = prompt('Enter golfer name:');
     if (!name || !name.trim()) return;
@@ -278,12 +280,12 @@ handicapButton.addEventListener('click', async () => {
  const viewButton = document.createElement('button');
 viewButton.type = 'button';
 viewButton.textContent = 'View Shared Scoreboard';
-panel.appendChild(viewButton);
+viewButton.hidden = true; panel.appendChild(viewButton);
 
 const sharedBoard = document.createElement('div');
 sharedBoard.style.marginTop = '20px';
 sharedBoard.style.overflowX = 'auto';
-panel.appendChild(sharedBoard);
+sharedBoard.hidden = true; panel.appendChild(sharedBoard);
 
 viewButton.addEventListener('click', async () => {
   try {
@@ -382,7 +384,7 @@ const { data: scores, error: scoreError } =
   const historyButton = document.createElement('button');
 historyButton.type = 'button';
 historyButton.textContent = 'View Score History';
-panel.appendChild(historyButton);
+historyButton.hidden = true; panel.appendChild(historyButton);
 
 historyButton.addEventListener('click', async () => {
   try {
@@ -465,6 +467,7 @@ historyButton.addEventListener('click', async () => {
 const tripStatus = document.getElementById('annualTripStatus');
 
 async function loadAnnualTrips() {
+  if (!approvedAccess) return;
   try {
     const previousTrip = tripSelect.value;
     tripSelect.replaceChildren(
@@ -502,7 +505,7 @@ tripSelect.addEventListener('change', () => {
 });
 
 client.auth.onAuthStateChange(() => {
-  setTimeout(loadAnnualTrips, 0);
+  if (approvedAccess) setTimeout(loadAnnualTrips, 0);
 });
 
     async function loadSharedTripDetails() {
@@ -1032,7 +1035,7 @@ client.auth.onAuthStateChange(()=>{
         button.disabled = false;
     }
 });   
-    const finalizeBtn=document.getElementById('finalizeTournament');const reopenBtn=document.getElementById('reopenTournament');const finalStatus=document.getElementById('finalizationStatus');let finalRequest=0;let finalBusy=false;async function isTournamentAdmin(id){if(!id)return false;const {data,error}=await client.rpc('is_family_admin');if(error)throw error;return data===true;}async function refreshFinalization(){const request=++finalRequest;finalizeBtn.disabled=true;reopenBtn.disabled=true;try{const trip=await scoreTrip();const {data:auth,error:ae}=await client.auth.getSession();if(ae)throw ae;const {data,error}=await client.from('golf_trip_finalizations').select('trip_id,finalized_at').eq('trip_id',trip).maybeSingle();if(error)throw error;if(request!==finalRequest||trip!==tripSelect.value)return;const admin=await isTournamentAdmin(auth.session?.user?.id);finalStatus.textContent=data?'Tournament finalized. Scores are locked.':'Tournament open for scoring.';finalizeBtn.disabled=finalBusy||!admin||!!data;reopenBtn.disabled=finalBusy||!admin||!data;}catch(e){if(request===finalRequest)finalStatus.textContent=e.message;}}async function changeFinalization(finalize){if(finalBusy)return;try{const trip=await scoreTrip();const {data:auth,error:ae}=await client.auth.getSession();if(ae)throw ae;if(!await isTournamentAdmin(auth.session?.user?.id))throw new Error('Administrator access required.');if(!confirm(finalize?'Finalize the selected tournament and lock its scores?':'Reopen the selected tournament for corrections?'))return;finalBusy=true;finalizeBtn.disabled=true;reopenBtn.disabled=true;const result=finalize?await client.from('golf_trip_finalizations').insert({trip_id:trip}):await client.from('golf_trip_finalizations').delete().eq('trip_id',trip).select('trip_id').single();if(result.error)throw result.error;await loadLeaderboard();}catch(e){alert(e.message);}finally{finalBusy=false;await refreshFinalization();}}finalizeBtn.onclick=()=>changeFinalization(true);reopenBtn.onclick=()=>changeFinalization(false);document.getElementById('refreshLeaderboard').addEventListener('click',refreshFinalization);tripSelect.addEventListener('change',refreshFinalization);client.auth.onAuthStateChange(()=>{finalRequest++;finalizeBtn.disabled=true;reopenBtn.disabled=true;finalStatus.textContent='Refresh leaderboard to check tournament status.';setTimeout(refreshFinalization,0);});let leaderboardRequest=0;async function loadLeaderboard(){const request=++leaderboardRequest,status=document.getElementById('leaderboardStatus'),out=document.getElementById('leaderboardResults');out.replaceChildren();status.textContent='Loading tournament standings...';try{const trip=await scoreTrip();const {data:locks,error:lockError}=await client.from('golf_trip_handicaps').select('golfer_id,starting_handicap,golfers(name)').eq('trip_id',trip);if(lockError)throw lockError;const {data:scores,error}=await client.from('golf_scores').select('golfer_id,gross_score,net_score,golfers(name),golf_rounds!inner(trip_id,round_date,round_number,course_name)').eq('golf_rounds.trip_id',trip);if(error)throw error;if(request!==leaderboardRequest||trip!==tripSelect.value)return;const players=new Map();for(const l of locks){players.set(l.golfer_id,{name:l.golfers?.name||'Unknown',hcp:l.starting_handicap,rounds:0,gross:0,net:0,netRounds:0});}for(const s of scores){if(!players.has(s.golfer_id))players.set(s.golfer_id,{name:s.golfers?.name||'Unknown',hcp:null,rounds:0,gross:0,net:0,netRounds:0});const p=players.get(s.golfer_id);if(s.gross_score==null)continue;p.rounds++;p.gross+=Number(s.gross_score);if(s.net_score!=null){p.net+=Number(s.net_score);p.netRounds++;}}for(const mode of ['gross','net']){const heading=document.createElement('h3');heading.textContent=mode==='gross'?'Gross Standings':'Net Standings';out.append(heading);const wrap=document.createElement('div');wrap.className='scroll';const table=document.createElement('table');const header=table.insertRow();for(const label of ['Position','Golfer','Starting index','Rounds','Total gross','Total net']){const th=document.createElement('th');th.textContent=label;header.append(th);}const list=[...players.values()];const eligible=p=>p.rounds>0&&(mode==='gross'||p.netRounds===p.rounds);list.sort((a,b)=>Number(eligible(b))-Number(eligible(a))||b.rounds-a.rounds||a[mode]-b[mode]||a.name.localeCompare(b.name));for(const p of list){const rank=eligible(p)?1+list.filter(q=>eligible(q)&&q.rounds===p.rounds&&q[mode]<p[mode]).length:'-';const row=table.insertRow();for(const value of [rank,p.name,p.hcp==null?'-':Number(p.hcp).toFixed(1),p.rounds,p.rounds?p.gross:'-',p.rounds&&p.netRounds===p.rounds?p.net:'-'])row.insertCell().textContent=value;}wrap.append(table);out.append(wrap);}const roundGroups=new Map();for(const s of scores){const r=s.golf_rounds;if(!r||s.gross_score==null)continue;const key=JSON.stringify([r.round_date,r.round_number,r.course_name]);if(!roundGroups.has(key))roundGroups.set(key,{date:r.round_date,number:r.round_number,course:r.course_name,scores:[]});roundGroups.get(key).scores.push(s);}const roundHeading=document.createElement('h3');roundHeading.textContent='Individual Round Leaderboards';out.append(roundHeading);const roundSelect=document.createElement('select');const roundResults=document.createElement('div');const roundList=[...roundGroups.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.number-b.number||a.course.localeCompare(b.course));if(!roundList.length){roundResults.textContent='No completed rounds yet.';}else{roundList.forEach((r,i)=>{const option=document.createElement('option');option.value=i;option.textContent=r.date+' - Round '+r.number+' - '+r.course;roundSelect.append(option);});out.append(roundSelect);const renderRound=()=>{roundResults.replaceChildren();const r=roundList[Number(roundSelect.value)];for(const mode of ['gross_score','net_score']){const heading=document.createElement('h4');heading.textContent=mode==='gross_score'?'Round Gross Standings':'Round Net Standings';roundResults.append(heading);const table=document.createElement('table');const header=table.insertRow();for(const label of ['Position','Golfer','Gross','Net']){const th=document.createElement('th');th.textContent=label;header.append(th);}const list=r.scores.filter(s=>s[mode]!=null).sort((a,b)=>Number(a[mode])-Number(b[mode]));for(const s of list){const row=table.insertRow();const rank=1+list.filter(x=>Number(x[mode])<Number(s[mode])).length;for(const value of [rank,s.golfers?.name||'Unknown',s.gross_score,s.net_score??'-'])row.insertCell().textContent=value;}const wrap=document.createElement('div');wrap.className='scroll';wrap.append(table);roundResults.append(wrap);}};roundSelect.onchange=renderRound;renderRound();}out.append(roundResults);status.textContent=scores.length?'Standings loaded. Positions compare golfers with the same number of completed rounds.':'Tournament ready. No scores entered yet.';}catch(e){if(request===leaderboardRequest)status.textContent=e.message;}}document.getElementById('refreshLeaderboard').onclick=loadLeaderboard;tripSelect.addEventListener('change',loadLeaderboard);client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++leaderboardRequest;document.getElementById('leaderboardResults').replaceChildren();document.getElementById('leaderboardStatus').textContent='Please sign in first.';}});async function loadCareer(){const status=document.getElementById('careerStatus'),out=document.getElementById('careerResults');out.replaceChildren();status.textContent='Loading career statistics...';try{const {data:auth,error:authError}=await client.auth.getSession();if(authError)throw authError;if(!auth.session)throw new Error('Please sign in first.');const groups=new Map();for(let offset=0;;offset+=500){const {data,error}=await client.from('golf_scores').select('golfer_id,gross_score,net_score,course_rating,slope_rating,golfers(name),golf_rounds!inner(round_date,round_number)').order('id',{ascending:true}).range(offset,offset+499);if(error)throw error;for(const row of data){const name=row.golfers?.name;if(!name||row.gross_score==null)continue;if(!groups.has(row.golfer_id))groups.set(row.golfer_id,{name,rounds:[]});groups.get(row.golfer_id).rounds.push({gross:Number(row.gross_score),net:row.net_score==null?null:Number(row.net_score),rating:Number(row.course_rating),slope:Number(row.slope_rating),date:row.golf_rounds.round_date,round:Number(row.golf_rounds.round_number)});}if(data.length<500)break;}const avg=a=>a.length?(a.reduce((s,n)=>s+n,0)/a.length).toFixed(1):'-';const index=rs=>{const h=handicap(rs.filter(r=>r.gross>0&&r.rating>0&&r.slope>0).sort((a,b)=>b.date.localeCompare(a.date)||b.round-a.round).slice(0,20));return h==null?'-':h.toFixed(1);};const table=(headers,rows)=>{const wrap=document.createElement('div');wrap.style.overflowX='auto';const t=document.createElement('table');const head=t.createTHead().insertRow();headers.forEach(v=>{const th=document.createElement('th');th.textContent=v;head.appendChild(th);});const body=t.createTBody();rows.forEach(row=>{const tr=body.insertRow();row.forEach(v=>tr.insertCell().textContent=v);});wrap.appendChild(t);out.appendChild(wrap);};const players=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name));table(['Golfer','Career rounds','Gross avg','Net avg','Lowest gross','Lowest net','Estimated index'],players.map(p=>{const g=p.rounds.map(r=>r.gross),n=p.rounds.filter(r=>r.net!==null).map(r=>r.net);return [p.name,g.length,avg(g),avg(n),Math.min(...g),n.length?Math.min(...n):'-',index(p.rounds)];}));for(const p of players){const heading=document.createElement('h3');heading.textContent=p.name+' - Annual History';out.appendChild(heading);const years=[...new Set(p.rounds.map(r=>r.date.slice(0,4)))].sort();table(['Year','Rounds','Gross avg','Net avg','Year-end index'],years.map(y=>{const rs=p.rounds.filter(r=>r.date.startsWith(y));return [y,rs.length,avg(rs.map(r=>r.gross)),avg(rs.filter(r=>r.net!==null).map(r=>r.net)),index(p.rounds.filter(r=>r.date.slice(0,4)<=y))];}));}status.textContent='Career statistics loaded for '+players.length+' golfers.';}catch(e){out.replaceChildren();status.textContent=e.message;}}document.getElementById('refreshCareer').addEventListener('click',loadCareer);async function loadScores(){
+    const finalizeBtn=document.getElementById('finalizeTournament');finalizeBtn.hidden=true;const reopenBtn=document.getElementById('reopenTournament');reopenBtn.hidden=true;const finalStatus=document.getElementById('finalizationStatus');let finalRequest=0;let finalBusy=false;async function isTournamentAdmin(id){if(!id)return false;const {data,error}=await client.rpc('is_family_admin');if(error)throw error;return data===true;}async function refreshFinalization(){const request=++finalRequest;finalizeBtn.disabled=true;reopenBtn.disabled=true;try{const trip=await scoreTrip();const {data:auth,error:ae}=await client.auth.getSession();if(ae)throw ae;const {data,error}=await client.from('golf_trip_finalizations').select('trip_id,finalized_at').eq('trip_id',trip).maybeSingle();if(error)throw error;if(request!==finalRequest||trip!==tripSelect.value)return;const admin=await isTournamentAdmin(auth.session?.user?.id);finalStatus.textContent=data?'Tournament finalized. Scores are locked.':'Tournament open for scoring.';finalizeBtn.disabled=finalBusy||!admin||!!data;reopenBtn.disabled=finalBusy||!admin||!data;}catch(e){if(request===finalRequest)finalStatus.textContent=e.message;}}async function changeFinalization(finalize){if(finalBusy)return;try{const trip=await scoreTrip();const {data:auth,error:ae}=await client.auth.getSession();if(ae)throw ae;if(!await isTournamentAdmin(auth.session?.user?.id))throw new Error('Administrator access required.');if(!confirm(finalize?'Finalize the selected tournament and lock its scores?':'Reopen the selected tournament for corrections?'))return;finalBusy=true;finalizeBtn.disabled=true;reopenBtn.disabled=true;const result=finalize?await client.from('golf_trip_finalizations').insert({trip_id:trip}):await client.from('golf_trip_finalizations').delete().eq('trip_id',trip).select('trip_id').single();if(result.error)throw result.error;await loadLeaderboard();}catch(e){alert(e.message);}finally{finalBusy=false;await refreshFinalization();}}finalizeBtn.onclick=()=>changeFinalization(true);reopenBtn.onclick=()=>changeFinalization(false);document.getElementById('refreshLeaderboard').addEventListener('click',refreshFinalization);tripSelect.addEventListener('change',refreshFinalization);client.auth.onAuthStateChange(()=>{finalRequest++;finalizeBtn.disabled=true;reopenBtn.disabled=true;finalStatus.textContent='Refresh leaderboard to check tournament status.';setTimeout(refreshFinalization,0);});let leaderboardRequest=0;async function loadLeaderboard(){const request=++leaderboardRequest,status=document.getElementById('leaderboardStatus'),out=document.getElementById('leaderboardResults');out.replaceChildren();status.textContent='Loading tournament standings...';try{const trip=await scoreTrip();const {data:locks,error:lockError}=await client.from('golf_trip_handicaps').select('golfer_id,starting_handicap,golfers(name)').eq('trip_id',trip);if(lockError)throw lockError;const {data:scores,error}=await client.from('golf_scores').select('golfer_id,gross_score,net_score,golfers(name),golf_rounds!inner(trip_id,round_date,round_number,course_name)').eq('golf_rounds.trip_id',trip);if(error)throw error;if(request!==leaderboardRequest||trip!==tripSelect.value)return;const players=new Map();for(const l of locks){players.set(l.golfer_id,{name:l.golfers?.name||'Unknown',hcp:l.starting_handicap,rounds:0,gross:0,net:0,netRounds:0});}for(const s of scores){if(!players.has(s.golfer_id))players.set(s.golfer_id,{name:s.golfers?.name||'Unknown',hcp:null,rounds:0,gross:0,net:0,netRounds:0});const p=players.get(s.golfer_id);if(s.gross_score==null)continue;p.rounds++;p.gross+=Number(s.gross_score);if(s.net_score!=null){p.net+=Number(s.net_score);p.netRounds++;}}for(const mode of ['gross','net']){const heading=document.createElement('h3');heading.textContent=mode==='gross'?'Gross Standings':'Net Standings';out.append(heading);const wrap=document.createElement('div');wrap.className='scroll';const table=document.createElement('table');const header=table.insertRow();for(const label of ['Position','Golfer','Starting index','Rounds','Total gross','Total net']){const th=document.createElement('th');th.textContent=label;header.append(th);}const list=[...players.values()];const eligible=p=>p.rounds>0&&(mode==='gross'||p.netRounds===p.rounds);list.sort((a,b)=>Number(eligible(b))-Number(eligible(a))||b.rounds-a.rounds||a[mode]-b[mode]||a.name.localeCompare(b.name));for(const p of list){const rank=eligible(p)?1+list.filter(q=>eligible(q)&&q.rounds===p.rounds&&q[mode]<p[mode]).length:'-';const row=table.insertRow();for(const value of [rank,p.name,p.hcp==null?'-':Number(p.hcp).toFixed(1),p.rounds,p.rounds?p.gross:'-',p.rounds&&p.netRounds===p.rounds?p.net:'-'])row.insertCell().textContent=value;}wrap.append(table);out.append(wrap);}const roundGroups=new Map();for(const s of scores){const r=s.golf_rounds;if(!r||s.gross_score==null)continue;const key=JSON.stringify([r.round_date,r.round_number,r.course_name]);if(!roundGroups.has(key))roundGroups.set(key,{date:r.round_date,number:r.round_number,course:r.course_name,scores:[]});roundGroups.get(key).scores.push(s);}const roundHeading=document.createElement('h3');roundHeading.textContent='Individual Round Leaderboards';out.append(roundHeading);const roundSelect=document.createElement('select');const roundResults=document.createElement('div');const roundList=[...roundGroups.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.number-b.number||a.course.localeCompare(b.course));if(!roundList.length){roundResults.textContent='No completed rounds yet.';}else{roundList.forEach((r,i)=>{const option=document.createElement('option');option.value=i;option.textContent=r.date+' - Round '+r.number+' - '+r.course;roundSelect.append(option);});out.append(roundSelect);const renderRound=()=>{roundResults.replaceChildren();const r=roundList[Number(roundSelect.value)];for(const mode of ['gross_score','net_score']){const heading=document.createElement('h4');heading.textContent=mode==='gross_score'?'Round Gross Standings':'Round Net Standings';roundResults.append(heading);const table=document.createElement('table');const header=table.insertRow();for(const label of ['Position','Golfer','Gross','Net']){const th=document.createElement('th');th.textContent=label;header.append(th);}const list=r.scores.filter(s=>s[mode]!=null).sort((a,b)=>Number(a[mode])-Number(b[mode]));for(const s of list){const row=table.insertRow();const rank=1+list.filter(x=>Number(x[mode])<Number(s[mode])).length;for(const value of [rank,s.golfers?.name||'Unknown',s.gross_score,s.net_score??'-'])row.insertCell().textContent=value;}const wrap=document.createElement('div');wrap.className='scroll';wrap.append(table);roundResults.append(wrap);}};roundSelect.onchange=renderRound;renderRound();}out.append(roundResults);status.textContent=scores.length?'Standings loaded. Positions compare golfers with the same number of completed rounds.':'Tournament ready. No scores entered yet.';}catch(e){if(request===leaderboardRequest)status.textContent=e.message;}}document.getElementById('refreshLeaderboard').onclick=loadLeaderboard;tripSelect.addEventListener('change',loadLeaderboard);client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){++leaderboardRequest;document.getElementById('leaderboardResults').replaceChildren();document.getElementById('leaderboardStatus').textContent='Please sign in first.';}});async function loadCareer(){const status=document.getElementById('careerStatus'),out=document.getElementById('careerResults');out.replaceChildren();status.textContent='Loading career statistics...';try{const {data:auth,error:authError}=await client.auth.getSession();if(authError)throw authError;if(!auth.session)throw new Error('Please sign in first.');const groups=new Map();for(let offset=0;;offset+=500){const {data,error}=await client.from('golf_scores').select('golfer_id,gross_score,net_score,course_rating,slope_rating,golfers(name),golf_rounds!inner(round_date,round_number)').order('id',{ascending:true}).range(offset,offset+499);if(error)throw error;for(const row of data){const name=row.golfers?.name;if(!name||row.gross_score==null)continue;if(!groups.has(row.golfer_id))groups.set(row.golfer_id,{name,rounds:[]});groups.get(row.golfer_id).rounds.push({gross:Number(row.gross_score),net:row.net_score==null?null:Number(row.net_score),rating:Number(row.course_rating),slope:Number(row.slope_rating),date:row.golf_rounds.round_date,round:Number(row.golf_rounds.round_number)});}if(data.length<500)break;}const avg=a=>a.length?(a.reduce((s,n)=>s+n,0)/a.length).toFixed(1):'-';const index=rs=>{const h=handicap(rs.filter(r=>r.gross>0&&r.rating>0&&r.slope>0).sort((a,b)=>b.date.localeCompare(a.date)||b.round-a.round).slice(0,20));return h==null?'-':h.toFixed(1);};const table=(headers,rows)=>{const wrap=document.createElement('div');wrap.style.overflowX='auto';const t=document.createElement('table');const head=t.createTHead().insertRow();headers.forEach(v=>{const th=document.createElement('th');th.textContent=v;head.appendChild(th);});const body=t.createTBody();rows.forEach(row=>{const tr=body.insertRow();row.forEach(v=>tr.insertCell().textContent=v);});wrap.appendChild(t);out.appendChild(wrap);};const players=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name));table(['Golfer','Career rounds','Gross avg','Net avg','Lowest gross','Lowest net','Estimated index'],players.map(p=>{const g=p.rounds.map(r=>r.gross),n=p.rounds.filter(r=>r.net!==null).map(r=>r.net);return [p.name,g.length,avg(g),avg(n),Math.min(...g),n.length?Math.min(...n):'-',index(p.rounds)];}));for(const p of players){const heading=document.createElement('h3');heading.textContent=p.name+' - Annual History';out.appendChild(heading);const years=[...new Set(p.rounds.map(r=>r.date.slice(0,4)))].sort();table(['Year','Rounds','Gross avg','Net avg','Year-end index'],years.map(y=>{const rs=p.rounds.filter(r=>r.date.startsWith(y));return [y,rs.length,avg(rs.map(r=>r.gross)),avg(rs.filter(r=>r.net!==null).map(r=>r.net)),index(p.rounds.filter(r=>r.date.slice(0,4)<=y))];}));}status.textContent='Career statistics loaded for '+players.length+' golfers.';}catch(e){out.replaceChildren();status.textContent=e.message;}}document.getElementById('refreshCareer').addEventListener('click',loadCareer);async function loadScores(){
   const request=++scoreRequest; clearScoreView();
   scoreStatus.textContent='Loading shared scores...';
   try {
@@ -1348,6 +1351,42 @@ clearScoreView();
   }
 };
 }
+client.auth.onAuthStateChange((event, session) => {
+  accountLabel.textContent = session ? 'Signed in as: ' + (session.user.email || 'Family member') : 'Not signed in';
+  signOutButton.style.display = session ? '' : 'none';
+  if (event === 'PASSWORD_RECOVERY') recoveryMode = true;
+  if (event === 'SIGNED_OUT') { recoveryMode = false; form.elements.password.value = ''; }
+  const user = session?.user?.id || null;
+  if (event === 'TOKEN_REFRESHED' && user === lastUser && approvedAccess) return;
+  if (event === 'SIGNED_IN' && user === lastUser && approvedAccess && !recoveryMode) return;
+  lastUser = user;
+  const request = ++accessRequest;
+  approvedAccess = adminAccess = false;
+  privateApp.hidden = privateApp.inert = true;
+  for (const el of [testButton, addGolferButton, handicapButton, viewButton, historyButton, sharedBoard]) el.hidden = true;
+  sharedBoard.replaceChildren();
+  form.hidden = !!session;
+  if (!session || recoveryMode) return;
+  status.textContent = 'Checking family access…';
+  setTimeout(async () => {
+    try {
+      const {data: approved, error} = await client.rpc('is_approved_family_member');
+      if (error) throw error;
+      if (request !== accessRequest) return;
+      if (approved !== true) { status.textContent = 'This account is not approved. Contact a family administrator.'; return; }
+      const {data: admin, error: adminError} = await client.rpc('is_family_admin');
+      if (request !== accessRequest) return;
+      approvedAccess = true;
+      adminAccess = !adminError && admin === true;
+      privateApp.hidden = privateApp.inert = false;
+      for (const el of [viewButton, historyButton, sharedBoard]) el.hidden = false;
+      for (const el of [testButton, addGolferButton, handicapButton, finalizeBtn, reopenBtn]) el.hidden = !adminAccess;
+      status.textContent = adminAccess ? 'Administrator access' : 'Family member access';
+      await loadAnnualTrips();
+    } catch (e) { if (request === accessRequest) status.textContent = 'Access verification failed. Sign out and try again.'; }
+  }, 0);
+});
+
   }
 </script>
 </body>
